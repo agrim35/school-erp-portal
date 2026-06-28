@@ -1,0 +1,170 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  PRINCIPAL
+  ACCOUNTS_STAFF
+}
+
+enum Gender {
+  MALE
+  FEMALE
+  OTHER
+}
+
+enum PaymentMode {
+  CASH
+  ONLINE
+  CHEQUE
+  BANK_TRANSFER
+}
+
+enum FeeFrequency {
+  MONTHLY
+  TERMLY
+  ANNUAL
+  ONCE
+}
+
+model User {
+  id        String   @id @default(cuid())
+  name      String
+  email     String   @unique
+  password  String
+  role      Role
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  payments  FeePayment[]
+}
+
+model AcademicYear {
+  id        String   @id @default(cuid())
+  name      String   @unique
+  startDate DateTime
+  endDate   DateTime
+  isActive  Boolean  @default(false)
+  createdAt DateTime @default(now())
+  students      Student[]
+  feeStructures FeeStructure[]
+  feePayments   FeePayment[]
+}
+
+model Class {
+  id    String @id @default(cuid())
+  name  String @unique
+  order Int    @unique
+  students      Student[]
+  feeStructures FeeStructure[]
+}
+
+model TransportZone {
+  id            String  @id @default(cuid())
+  name          String  @unique
+  distanceRange String
+  monthlyFee    Decimal @db.Decimal(10, 2)
+  students Student[]
+}
+
+model Student {
+  id            String   @id @default(cuid())
+  admissionNo   String   @unique
+  name          String
+  fatherName    String
+  motherName    String?
+  dob           DateTime
+  gender        Gender
+  phone         String
+  address       String
+  photo         String?
+  isActive      Boolean  @default(true)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  classId         String
+  class           Class         @relation(fields: [classId], references: [id])
+  academicYearId  String
+  academicYear    AcademicYear  @relation(fields: [academicYearId], references: [id])
+  transportZoneId String?
+  transportZone   TransportZone? @relation(fields: [transportZoneId], references: [id])
+
+  feePayments FeePayment[]
+}
+
+model FeeHead {
+  id          String  @id @default(cuid())
+  name        String  @unique
+  description String?
+  isActive    Boolean @default(true)
+  feeStructures   FeeStructure[]
+  feePaymentItems FeePaymentItem[]
+}
+
+model FeeStructure {
+  id        String       @id @default(cuid())
+  amount    Decimal      @db.Decimal(10, 2)
+  frequency FeeFrequency
+  feeHeadId      String
+  feeHead        FeeHead      @relation(fields: [feeHeadId], references: [id])
+  classId        String
+  class          Class        @relation(fields: [classId], references: [id])
+  academicYearId String
+  academicYear   AcademicYear @relation(fields: [academicYearId], references: [id])
+  @@unique([feeHeadId, classId, academicYearId])
+}
+
+model FeePayment {
+  id          String      @id @default(cuid())
+  receiptNo   String      @unique
+  totalAmount Decimal     @db.Decimal(10, 2)
+  paymentMode PaymentMode
+  paymentDate DateTime    @default(now())
+  forPeriod   String
+  remarks     String?
+  razorpayOrderId   String?
+  razorpayPaymentId String?
+  razorpayStatus    String?
+
+  studentId      String
+  student        Student      @relation(fields: [studentId], references: [id])
+  academicYearId String
+  academicYear   AcademicYear @relation(fields: [academicYearId], references: [id])
+  createdById String
+  createdBy   User        @relation(fields: [createdById], references: [id])
+  createdAt   DateTime    @default(now())
+
+  items   FeePaymentItem[]
+  receipt Receipt?
+}
+
+model FeePaymentItem {
+  id        String  @id @default(cuid())
+  amount    Decimal @db.Decimal(10, 2)
+  paymentId String
+  payment   FeePayment @relation(fields: [paymentId], references: [id])
+  feeHeadId String
+  feeHead   FeeHead    @relation(fields: [feeHeadId], references: [id])
+  @@unique([paymentId, feeHeadId])
+}
+
+model Receipt {
+  id        String   @id @default(cuid())
+  pdfUrl    String?
+  createdAt DateTime @default(now())
+  paymentId String     @unique
+  payment   FeePayment @relation(fields: [paymentId], references: [id])
+}
+
+model Announcement {
+  id        String   @id @default(cuid())
+  title     String
+  body      String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
